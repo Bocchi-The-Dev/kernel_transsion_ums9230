@@ -6,8 +6,11 @@
 
 #ifdef CONFIG_XFRM_FRAGMENT
 static int enable_xfrm_fragment __read_mostly = 1;
-static struct ctl_table *sprd_sys_ctl_table;
-static struct ctl_table_header	*sprd_xfrm_hdr;
+
+int get_xfrm_fragment(void)
+{
+	return enable_xfrm_fragment;
+}
 #endif
 
 static void __net_init __xfrm_sysctl_init(struct net *net)
@@ -44,25 +47,16 @@ static struct ctl_table xfrm_table[] = {
 		.mode		= 0644,
 		.proc_handler	= proc_dointvec
 	},
-	{}
-};
-
 #ifdef CONFIG_XFRM_FRAGMENT
-static struct ctl_table sprd_net_sys_table[] = {
 	{
 		.procname	= "enable_xfrm_fragment",
 		.maxlen		= sizeof(int),
 		.mode		= 0660,
 		.proc_handler	= proc_dointvec
 	},
+#endif
 	{}
 };
-
-int get_xfrm_fragment(void)
-{
-	return enable_xfrm_fragment;
-}
-#endif
 
 int __net_init xfrm_sysctl_init(struct net *net)
 {
@@ -72,59 +66,45 @@ int __net_init xfrm_sysctl_init(struct net *net)
 
 	table = kmemdup(xfrm_table, sizeof(xfrm_table), GFP_KERNEL);
 	if (!table)
-		goto out_kmemdup;
+		return -ENOMEM;
 	table[0].data = &net->xfrm.sysctl_aevent_etime;
 	table[1].data = &net->xfrm.sysctl_aevent_rseqth;
 	table[2].data = &net->xfrm.sysctl_larval_drop;
 	table[3].data = &net->xfrm.sysctl_acq_expires;
+#ifdef CONFIG_XFRM_FRAGMENT
+	/*
+	 * The value is global, but the table entry has to be per-netns: a
+	 * header shared between namespaces gets unregistered (and its table
+	 * freed) by whichever namespace exits first, leaving the next
+	 * cleanup_net() to walk a freed table.
+	 */
+	table[4].data = &enable_xfrm_fragment;
+#endif
 
 	/* Don't export sysctls to unprivileged users */
 	if (net->user_ns != &init_user_ns)
 		table[0].procname = NULL;
 
 	net->xfrm.sysctl_hdr = register_net_sysctl(net, "net/core", table);
-	if (!net->xfrm.sysctl_hdr)
-		goto out_register;
+	if (!net->xfrm.sysctl_hdr) {
+		kfree(table);
+		return -ENOMEM;
+	}
 
-#ifdef CONFIG_XFRM_FRAGMENT
-	sprd_sys_ctl_table = kmemdup(sprd_net_sys_table,
-				     sizeof(sprd_net_sys_table), GFP_KERNEL);
-	if (!sprd_sys_ctl_table)
-		goto out_kmemdup;
-
-	sprd_sys_ctl_table[0].data = &enable_xfrm_fragment;
-	sprd_xfrm_hdr = register_net_sysctl(net, "net/core",
-					    sprd_sys_ctl_table);
-	if (!sprd_xfrm_hdr)
-		goto out_register2;
-#endif
 	return 0;
-
-#ifdef CONFIG_XFRM_FRAGMENT
-out_register2:
-	kfree(sprd_sys_ctl_table);
-	sprd_sys_ctl_table = NULL;
-#endif
-
-out_register:
-	kfree(table);
-out_kmemdup:
-	return -ENOMEM;
 }
 
 void __net_exit xfrm_sysctl_fini(struct net *net)
 {
 	struct ctl_table *table;
 
+	if (!net->xfrm.sysctl_hdr)
+		return;
+
 	table = net->xfrm.sysctl_hdr->ctl_table_arg;
 	unregister_net_sysctl_table(net->xfrm.sysctl_hdr);
+	net->xfrm.sysctl_hdr = NULL;
 	kfree(table);
-#ifdef CONFIG_XFRM_FRAGMENT
-	if (sprd_xfrm_hdr) {
-		unregister_net_sysctl_table(sprd_xfrm_hdr);
-		kfree(sprd_sys_ctl_table);
-	}
-#endif
 }
 #else
 int __net_init xfrm_sysctl_init(struct net *net)
