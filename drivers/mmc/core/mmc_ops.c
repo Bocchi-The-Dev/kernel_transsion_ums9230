@@ -636,7 +636,7 @@ int set_emmc_mode(struct mmc_card *card)
       if ((current_cid_manfid == emmc_manfid[i]) && (!strncmp(current_prod_name, emmc_prod_name[i], 6)))
        return emmc_flag = i+1;  //emmc num
   }
-  pr_debug("set_emmc_mode: unknown eMMC manfid=%u prod=%s\n",
+  pr_debug("set_emmc_mode: unknown eMMC manfid=%u prod=%.6s\n",
 	   current_cid_manfid, current_prod_name);
   return 0;
 }

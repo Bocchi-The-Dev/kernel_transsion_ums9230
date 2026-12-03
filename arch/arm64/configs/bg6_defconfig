@@ -2043,7 +2043,13 @@ CONFIG_WIREGUARD=y
 CONFIG_IFB=y
 # CONFIG_NET_TEAM is not set
 CONFIG_MACVLAN=y
-CONFIG_IPVLAN=y
+# CONFIG_IPVLAN is not set
+# IPVLAN stays off on purpose: IPVLAN_L3S is def_bool y under NETFILTER and
+# selects NET_L3_MASTER_DEV, which adds net_device->l3mdev_ops and shifts
+# dev_addr and every field after it. The stock modules in
+# /vendor_dlkm/lib/modules are built against the stock layout, so enabling it
+# makes seth_probe() read a bad dev_addr and panic in random_ether_addr during
+# module load (bootloop). Re-enable only together with rebuilt vendor modules.
 CONFIG_VXLAN=y
 # CONFIG_GENEVE is not set
 # CONFIG_GTP is not set
