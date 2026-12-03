@@ -5132,7 +5132,7 @@ int sprd_create_mmc_health_init(int flag)
       return 0;
   mmc_health_has_init = 1;
 
-  pr_err("sprd_create_mmc_health_init start flag= %d\n", flag);
+  pr_debug("sprd_create_mmc_health_init start flag= %d\n", flag);
   /* YMTC_EC110_eMMC 32G */
   if (flag == YMTC_EC110_eMMC)
 	res = sprd_create_mmc_health_init1();

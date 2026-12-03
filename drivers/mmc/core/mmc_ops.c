@@ -633,10 +633,11 @@ int set_emmc_mode(struct mmc_card *card)
 
   for (i = 0 ; i < sizeof(emmc_manfid)/sizeof(unsigned int); i++)
   {
-	  pr_err("set_emmc_mode: current_cid_manfid=%d, current_prod_name = %s\n", current_cid_manfid, current_prod_name);
       if ((current_cid_manfid == emmc_manfid[i]) && (!strncmp(current_prod_name, emmc_prod_name[i], 6)))
        return emmc_flag = i+1;  //emmc num
   }
+  pr_debug("set_emmc_mode: unknown eMMC manfid=%u prod=%s\n",
+	   current_cid_manfid, current_prod_name);
   return 0;
 }
 int get_emmc_mode(void)
@@ -1045,6 +1046,16 @@ int mmc_health(struct mmc_card *card)
 	set_emmc_mode(card);
 	flag = get_emmc_mode();
 
+	/*
+	 * No table entry for this part: the health reads below cannot work and
+	 * sprd_create_mmc_health_init() would be called with an invalid flag.
+	 * Bail out quietly instead of reporting an error on every card init.
+	 */
+	if (!flag) {
+		pr_info_once("mmc health: eMMC part not in health table, skipping health reads\n");
+		return -EOPNOTSUPP;
+	}
+
 	/* YMTC_EC110_eMMC 32*/
 	if (flag == YMTC_EC110_eMMC)
 		err = mmc_get_health_data1(card);
@@ -1086,7 +1097,8 @@ int mmc_health(struct mmc_card *card)
 	err = mmc_get_health_data6(card);
 
 	if (err)
-		pr_err("mmc health write count info\n");
+		pr_debug("mmc health: data read failed (flag=%d, err=%d)\n",
+			 flag, err);
 
 	sprd_create_mmc_health_init(flag);
 
