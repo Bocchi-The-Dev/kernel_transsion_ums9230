@@ -49,9 +49,13 @@ jobs:
           make $MAKE_ARGS x669_v562_defconfig
           C=out/.config
           scripts/config --file $C -d MODULE_SIG_FORCE -e LRU_BALANCE_BASE_THRASHING -e LRU_GEN -d LRU_GEN_ENABLED
+          # KernelSU/nomount default to y in Kconfig, so switch them off explicitly
+          scripts/config --file $C -d KSU -d NOMOUNT
           case "$VARIANT" in
             x669)      ;;
-            x669-ksu)  scripts/config --file $C -e KSU ;;
+            x669-ksu)
+              # same KSU/SUSFS/nomount options as bg6_defconfig (inline-hook mode)
+              grep -E "^(CONFIG_KSU|CONFIG_NOMOUNT)" arch/arm64/configs/bg6_defconfig >> $C ;;
             x669-nolto) scripts/config --file $C -d LTO_CLANG -d CFI_CLANG -d CFI_CLANG_SHADOW -e LTO_NONE ;;
           esac
           make $MAKE_ARGS olddefconfig
