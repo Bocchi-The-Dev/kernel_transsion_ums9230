@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [stock, nonova, full]
+        variant: [x669, x669-ksu, x669-nolto]
     env:
       CLANG_DIR: /tmp/clang-r416183b
       VARIANT: ${{ matrix.variant }}
@@ -34,7 +34,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y flex bison bc cpio libssl-dev xz-utils dwarves \
-            libc6-dev-arm64-cross python3
+            libc6-dev-arm64-cross python3 zip
 
       - name: Fetch toolchain (clang-r416183b)
         run: |
@@ -46,38 +46,30 @@ jobs:
 
       - name: Configure
         run: |
+          make $MAKE_ARGS x669_v562_defconfig
+          C=out/.config
+          scripts/config --file $C -d MODULE_SIG_FORCE -e LRU_GEN -e LRU_GEN_ENABLED
           case "$VARIANT" in
-            stock)  make $MAKE_ARGS bg6-stock_defconfig
-                    scripts/config --file out/.config -d MODULE_SIG_FORCE ;;
-            nonova) make $MAKE_ARGS bg6_defconfig
-                    for o in KSU KSU_SUSFS NOMOUNT; do scripts/config --file out/.config -d $o; done ;;
-            full)   make $MAKE_ARGS bg6_defconfig ;;
+            x669)      ;;
+            x669-ksu)  scripts/config --file $C -e KSU ;;
+            x669-nolto) scripts/config --file $C -d LTO_CLANG -d CFI_CLANG -d CFI_CLANG_SHADOW -e LTO_NONE ;;
           esac
           make $MAKE_ARGS olddefconfig
-          echo "kernelrelease: $(make $MAKE_ARGS -s kernelrelease)"
+          grep -E "^CONFIG_(LTO|CFI|KSU|LRU_GEN|MODULE_SIG_FORCE)" $C || true
 
       - name: Build Image
         run: make $MAKE_ARGS -j$(nproc) Image
 
-      - name: Repack V562 boot.img (optional)
-        env:
-          FW_TOKEN: ${{ secrets.FW_TOKEN }}
+      - name: Repack boot.img and zip
         run: |
           mkdir -p dist
-          cp out/arch/arm64/boot/Image dist/Image
-          if [ -n "$FW_TOKEN" ]; then
-            curl -sSfL -H "Authorization: token $FW_TOKEN" \
-              -o stock-boot.img \
-              https://raw.githubusercontent.com/sarpongkelvin099-prog/X669_Firmware_v562/main/boot.img \
-              && python3 scripts-ci/repack_boot_v4.py stock-boot.img dist/Image dist/boot-$VARIANT.img \
-              || echo "repack skipped (could not fetch boot.img)"
-          else
-            echo "FW_TOKEN secret not set: only Image is produced"
-          fi
+          python3 scripts-ci/repack_boot_v4.py scripts-ci/boot-template-v562.img \
+            out/arch/arm64/boot/Image dist/boot.img
+          (cd dist && zip -9 ../boot-$VARIANT.zip boot.img && cd .. && mv boot-$VARIANT.zip dist/ && rm dist/boot.img)
           ls -la dist
 
       - name: Upload
         uses: actions/upload-artifact@v4
         with:
-          name: kernel-${{ matrix.variant }}-${{ github.sha }}
+          name: boot-${{ matrix.variant }}
           path: dist/

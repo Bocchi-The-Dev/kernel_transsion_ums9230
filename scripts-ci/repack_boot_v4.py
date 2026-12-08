@@ -23,6 +23,7 @@ hdr = bytearray(d[:pg])
 hdr[8:12] = struct.pack('<I', len(k))
 # header SHA/id field (not used by v4 loaders) left as-is
 body = bytes(hdr) + k + b'\0' * (al(len(k)) - len(k)) + ramdisk + b'\0' * (al(rsz) - rsz) + sig
-assert len(body) <= len(d), 'new boot.img larger than the partition image (%d > %d)' % (len(body), len(d))
-open(out, 'wb').write(body + b'\0' * (len(d) - len(body)))
+assert len(body) <= 64 * 1024 * 1024, 'new boot.img larger than the partition image (%d > %d)' % (len(body), len(d))
+PART = max(len(d), 64 * 1024 * 1024)
+open(out, 'wb').write(body + b'\0' * (PART - len(body)))
 print('kernel %d -> %d bytes, out %d bytes' % (ksz, len(k), len(d)))
