@@ -8,9 +8,13 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [stock, nonova, full]
     env:
       CLANG_DIR: /tmp/clang-r416183b
-      DEFCONFIG: bg6_defconfig
+      VARIANT: ${{ matrix.variant }}
       MAKE_ARGS: LLVM=1 LLVM_IAS=1 ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- O=out
     steps:
       - name: Free disk space
@@ -42,7 +46,14 @@ jobs:
 
       - name: Configure
         run: |
-          make $MAKE_ARGS $DEFCONFIG
+          case "$VARIANT" in
+            stock)  make $MAKE_ARGS bg6-stock_defconfig
+                    scripts/config --file out/.config -d MODULE_SIG_FORCE ;;
+            nonova) make $MAKE_ARGS bg6_defconfig
+                    for o in KSU KSU_SUSFS NOMOUNT; do scripts/config --file out/.config -d $o; done ;;
+            full)   make $MAKE_ARGS bg6_defconfig ;;
+          esac
+          make $MAKE_ARGS olddefconfig
           echo "kernelrelease: $(make $MAKE_ARGS -s kernelrelease)"
 
       - name: Build Image
@@ -58,7 +69,7 @@ jobs:
             curl -sSfL -H "Authorization: token $FW_TOKEN" \
               -o stock-boot.img \
               https://raw.githubusercontent.com/sarpongkelvin099-prog/X669_Firmware_v562/main/boot.img \
-              && python3 scripts-ci/repack_boot_v4.py stock-boot.img dist/Image dist/boot-novakernel.img \
+              && python3 scripts-ci/repack_boot_v4.py stock-boot.img dist/Image dist/boot-$VARIANT.img \
               || echo "repack skipped (could not fetch boot.img)"
           else
             echo "FW_TOKEN secret not set: only Image is produced"
@@ -68,5 +79,5 @@ jobs:
       - name: Upload
         uses: actions/upload-artifact@v4
         with:
-          name: novakernel-${{ github.sha }}
+          name: kernel-${{ matrix.variant }}-${{ github.sha }}
           path: dist/
