@@ -48,7 +48,7 @@ jobs:
         run: |
           make $MAKE_ARGS x669_v562_defconfig
           C=out/.config
-          scripts/config --file $C -d MODULE_SIG_FORCE -e LRU_GEN -e LRU_GEN_ENABLED
+          scripts/config --file $C -d MODULE_SIG_FORCE -e LRU_BALANCE_BASE_THRASHING -e LRU_GEN -d LRU_GEN_ENABLED
           case "$VARIANT" in
             x669)      ;;
             x669-ksu)  scripts/config --file $C -e KSU ;;
