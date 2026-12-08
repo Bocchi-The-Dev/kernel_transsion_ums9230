@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [x669, x669-ksu, x669-nolto]
+        variant: [x669-nolto-ksu, x669-thin]
     env:
       CLANG_DIR: /tmp/clang-r416183b
       VARIANT: ${{ matrix.variant }}
@@ -53,10 +53,11 @@ jobs:
           scripts/config --file $C -d KSU -d NOMOUNT
           case "$VARIANT" in
             x669)      ;;
-            x669-ksu)
+            x669-nolto-ksu)
               # same KSU/SUSFS/nomount options as bg6_defconfig (inline-hook mode)
-              grep -E "^(CONFIG_KSU|CONFIG_NOMOUNT)" arch/arm64/configs/bg6_defconfig >> $C ;;
-            x669-nolto) scripts/config --file $C -d LTO_CLANG -d CFI_CLANG -d CFI_CLANG_SHADOW -e LTO_NONE ;;
+              grep -E "^(CONFIG_KSU|CONFIG_NOMOUNT)" arch/arm64/configs/bg6_defconfig >> $C
+              scripts/config --file $C -d LTO_CLANG -d CFI_CLANG -d CFI_CLANG_SHADOW -e LTO_NONE ;;
+            x669-thin) scripts/config --file $C -e THINLTO ;;
           esac
           make $MAKE_ARGS olddefconfig
           grep -E "^CONFIG_(LTO|CFI|KSU|LRU_GEN|MODULE_SIG_FORCE)" $C || true
